@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Куиз Jeopardy</title>
+<style>
+:root{--bg:#0b1a5c;--cell:#1636b8;--cell2:#2a4fe0;--gold:#ffd24a;--ink:#fff;--soft:#9fb2ff;--used:#0e1f6e;
+color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;padding:12px 12px 130px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;background:var(--gold);color:#1a1a1a;padding:10px 16px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+h1{margin:0;font-size:clamp(20px,4vw,34px);color:var(--gold)}
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.cat{background:var(--cell2);color:#fff;text-align:center;padding:14px 4px;font-weight:700;font-size:clamp(10px,1.9vw,20px);display:flex;align-items:center;justify-content:center;border-radius:6px;min-height:64px}
+.cell{background:var(--cell);color:var(--gold);font-size:clamp(20px,5vw,52px);padding:0;min-height:clamp(54px,11vw,110px);border-radius:6px;font-weight:700;transition:transform .12s}
+.cell:hover{transform:scale(1.04);background:var(--cell2)}
+.cell.used{background:var(--used);color:transparent;cursor:default;transform:none}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#060f3a;border-top:2px solid var(--gold);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;overflow-x:auto}
+.team{flex:0 0 auto;min-width:128px;background:var(--cell);border-radius:8px;padding:6px 8px;text-align:center}
+.team b{display:block;font-size:14px;white-space:nowrap}
+.team .s{font-size:26px;color:var(--gold);font-weight:700;line-height:1.1}
+.team .pm{display:flex;gap:6px;justify-content:center;margin-top:4px}
+.team .pm button{padding:2px 14px;font-size:18px}
+.modal{position:fixed;inset:0 0 var(--barh,120px) 0;background:var(--bg);z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:20px;text-align:center}
+.modal.on{display:flex}
+.modal .v{color:var(--gold);font-size:clamp(18px,3vw,30px)}
+.modal .q{font-size:clamp(26px,5.5vw,60px);max-width:1000px;line-height:1.25}
+.modal .a{font-size:clamp(24px,5vw,52px);color:var(--gold);min-height:1.3em}
+.modal .row{display:flex;gap:10px}
+.setup,.end{max-width:620px;margin:6vh auto;text-align:center}
+.setup h2,.end h2{color:var(--gold);font-size:30px}
+.counts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.counts button.sel{background:#fff}
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}
+.names input{font:inherit;padding:10px;border-radius:8px;border:2px solid var(--soft);background:#0e1f6e;color:#fff}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<section id="setup" class="setup">
+<h1>Куиз</h1>
+<h2>Қанша команда ойнайды?</h2>
+<div class="counts" id="counts"></div>
+<div class="names" id="names"></div>
+<button id="start">Ойынды бастау</button>
+</section>
+
+<section id="game" class="hide">
+<div class="top"><h1>Куиз</h1><div><button id="finish">Ойынды аяқтау</button> <button id="fs">Толық экран</button></div></div>
+<div class="board" id="board"></div>
+<div class="bar" id="bar"></div>
+<div class="modal" id="modal">
+<div class="v" id="mv"></div>
+<div class="q" id="mq"></div>
+<div class="a" id="ma"></div>
+<div class="row"><button id="rev">Жауапты көрсету</button><button id="close">Жабу</button></div>
+</div>
+</section>
+
+<section id="end" class="end hide">
+<h2 id="winner"></h2>
+<div id="final"></div>
+<p><button id="again">Қайта ойнау</button></p>
+</section>
+
+<script>
+const DATA=[
+{c:"География",q:[
+["Қазақстандағы ең биік шың қалай аталады?","Хан Тәңірі"],
+["Қазақстан аумағы жағынан әлемде нешінші орын алады?","9-орын"],
+["Балқаш көлінің басты ерекшелігі қандай?","Батыс бөлігі тұщы, шығыс бөлігі тұзды"],
+["Каспий теңізінің деңгейі Дүниежүзілік мұхит деңгейіне қарағанда қалай орналасқан?","Төмен (шамамен 28 м)"],
+["Жердің экватор бойымен ұзындығы шамамен қанша?","Шамамен 40 075 км"]]},
+{c:"Кино әлемі",q:[
+["«Squid Game» сериясының басындағы алып қуыршақ қандай ойын ойнатады?","«Қызыл жарық, жасыл жарық»"],
+["Джеки Чан Қазақстанда қай киножелінің жаңа бөлімін түсірді?","«Құдайдың сауыты. Ультиматум»"],
+["«Бажалар» комедиялық сериалындағы үш бажаның мамандықтары қандай?","Таксист, автомеханик және композитор"],
+["«Crash Landing on You» дорамасында оңтүстіккореялық кейіпкер Солтүстік Кореяға қалай түсіп кетеді?","Парапланмен ұшып, дауылға ілігіп"],
+["«Жау жүрек мың бала» (2012) фильмінің режиссері кім?","Ақан Сатаев"]]},
+{c:"Математика",q:[
+["Тікбұрышты үшбұрыштың катеттері 6 және 8. Гипотенузасы неге тең?","10"],
+["x² − 5x + 6 = 0 теңдеуінің түбірлерін табыңыз.","2 және 3"],
+["Арифметикалық прогрессияда a₁ = 3, d = 4. a₁₀ неге тең?","39 (3 + 9 · 4)"],
+["log₂ 32 + log₃ 9 өрнегінің мәнін табыңыз.","7 (5 + 2)"],
+["Кубтың диагоналі 6√3 болса, оның көлемі қанша?","216 (қыры 6)"]]},
+{c:"Мектеп пәндері",q:[
+["Жасушаның «энергия станциясы» деп аталатын органоиді қайсы?","Митохондрия"],
+["Ас тұзының химиялық формуласы қандай?","NaCl"],
+["«Әмбебап донор» қан тобы қайсы?","I (0) қан тобы, резус теріс"],
+["NaOH + HCl реакциясының өнімдері қандай?","NaCl және H₂O (бейтараптану)"],
+["6CO₂ + 6H₂O → ? + 6O₂ (фотосинтез). Көп нүктенің орнына не жазылады?","C₆H₁₂O₆ (глюкоза)"]]},
+{c:"Тарих",q:[
+["«Алтын адам» қай қорғаннан табылған?","Есік қорғаны"],
+["Қазақ хандығының негізін салған екі сұлтан кім?","Керей мен Жәнібек"],
+["Желтоқсан көтерілісі қай жылы болды?","1986 жыл"],
+["«Жеті жарғы» заңдар жинағы кімнің тұсында қабылданды?","Тәуке хан"],
+["«Ақтабан шұбырынды, Алқакөл сұлама» зұлматы қай жылдарды қамтиды?","1723–1727 жылдар"]]},
+{c:"Gaming",q:[
+["Roblox ішіндегі ойын валютасы қалай аталады?","Robux"],
+["Fortnite ойынын қай компания жасаған?","Epic Games"],
+["Minecraft-та Ender Dragon қай өлшемде тұрады?","The End"],
+["Counter-Strike 2 қай компанияның Source 2 қозғалтқышында жасалған?","Valve"],
+["Genshin Impact әлемі қалай аталады және оны қай студия шығарған?","Teyvat, HoYoverse (miHoYo)"]]}
+];
+const $=id=>document.getElementById(id);
+let n=3,teams=[],cur=null,used=new Set();
+
+function drawSetup(){
+ $("counts").innerHTML="";
+ for(let i=1;i<=10;i++){const b=document.createElement("button");b.textContent=i;if(i===n)b.className="sel";b.onclick=()=>{n=i;drawSetup()};$("counts").appendChild(b)}
+ const old=[...$("names").querySelectorAll("input")].map(x=>x.value);
+ $("names").innerHTML="";
+ for(let i=0;i<n;i++){const t=document.createElement("input");t.value=old[i]||"Команда "+(i+1);t.setAttribute("aria-label","Команда атауы "+(i+1));$("names").appendChild(t)}
+}
+function drawBoard(){
+ const b=$("board");b.innerHTML="";
+ DATA.forEach(d=>{const h=document.createElement("div");h.className="cat";h.textContent=d.c;b.appendChild(h)});
+ for(let r=0;r<5;r++)DATA.forEach((d,c)=>{
+  const k=c+"-"+r,btn=document.createElement("button");
+  btn.className="cell"+(used.has(k)?" used":"");btn.textContent=(r+1)*100;
+  btn.onclick=()=>{if(!used.has(k))openQ(c,r)};b.appendChild(btn)});
+}
+function drawBar(){
+ const bar=$("bar");bar.innerHTML="";
+ teams.forEach((t,i)=>{
+  const d=document.createElement("div");d.className="team";
+  d.innerHTML='<b></b><div class="s"></div><div class="pm"><button aria-label="Азайту">−</button><button aria-label="Қосу">+</button></div>';
+  d.querySelector("b").textContent=t.n;d.querySelector(".s").textContent=t.s;
+  const [m,p]=d.querySelectorAll("button"),step=()=>cur?(cur.r+1)*100:100;
+  m.onclick=()=>{t.s-=step();drawBar()};p.onclick=()=>{t.s+=step();drawBar()};
+  bar.appendChild(d)});
+ document.documentElement.style.setProperty("--barh",bar.offsetHeight+"px");
+}
+function openQ(c,r){
+ cur={c,r};used.add(c+"-"+r);
+ $("mv").textContent=DATA[c].c+" · "+(r+1)*100;
+ $("mq").textContent=DATA[c].q[r][0];$("ma").textContent="";
+ $("modal").classList.add("on");drawBar();
+}
+function reveal(){if(cur)$("ma").textContent=DATA[cur.c].q[cur.r][1]}
+function closeQ(){cur=null;$("modal").classList.remove("on");drawBoard();drawBar()}
+function finish(){
+ const s=[...teams].sort((a,b)=>b.s-a.s),top=s[0].s,w=s.filter(t=>t.s===top);
+ $("winner").textContent=w.length>1?"Тең ойын: "+w.map(t=>t.n).join(", "):"Жеңімпаз: "+w[0].n;
+ $("final").innerHTML=s.map(t=>"<p style='font-size:22px'>"+t.n.replace(/</g,"&lt;")+" — <b style='color:var(--gold)'>"+t.s+"</b></p>").join("");
+ $("game").classList.add("hide");$("end").classList.remove("hide");
+}
+$("start").onclick=()=>{
+ teams=[...$("names").querySelectorAll("input")].map((x,i)=>({n:x.value.trim()||"Команда "+(i+1),s:0}));
+ used=new Set();cur=null;
+ $("setup").classList.add("hide");$("game").classList.remove("hide");drawBoard();drawBar();
+};
+$("rev").onclick=reveal;$("close").onclick=closeQ;$("finish").onclick=finish;
+$("again").onclick=()=>{$("end").classList.add("hide");$("setup").classList.remove("hide")};
+$("fs").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+document.addEventListener("keydown",e=>{
+ if(!cur)return;
+ if(e.key==="Escape")closeQ();
+ if(e.key===" "){e.preventDefault();reveal()}
+});
+window.addEventListener("resize",()=>{if(!$("game").classList.contains("hide"))drawBar()});
+drawSetup();
+</script>
+</body>
+</html>
